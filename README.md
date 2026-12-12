@@ -1845,8 +1845,8 @@ const char* doomMap[10] = {
   "1111111111"
 };
 
-float doomPlayerX = 2.5;
-float doomPlayerY = 2.5;
+float doomPlayerX = 1.5;
+float doomPlayerY = 1.5;
 float doomAngle = 0.0;
 
 const float DOOM_PI = 3.14159265;
@@ -1961,8 +1961,8 @@ void drawDoom() {
 void doomGame() {
   currentScreen = 9;
 
-  doomPlayerX = 2.5;
-  doomPlayerY = 2.5;
+  doomPlayerX = 1.5;
+  doomPlayerY = 1.5;
   doomAngle = 0.0;
 
   drawDoom();
