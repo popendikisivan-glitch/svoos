@@ -207,8 +207,6 @@ String sendAIRequest(String prompt);
 void showAIAnswer();
 
 // GAME
-int mcPlayerX = 3;
-int mcPlayerY = 3;
 void drawGameMenu();
 void minecraft();
 void doomGame();
