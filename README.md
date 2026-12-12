@@ -106,7 +106,7 @@ int currentScreen = 0;
 
 // MENU SCROLL
 int menuScroll = 0;
-const int MENU_VISIBLE =5;
+const int MENU_VISIBLE_ITEMS = 5;
 
 // ==========================================
 // SYSTEM STATUS
@@ -340,37 +340,41 @@ void handleKeyboard() {
   }
 
   // MAIN MENU
-  if (currentScreen == 0) {
+if (currentScreen == 0) {
 
-    // S2 = UP
-    if (button == 2) {
-      selected--;
+  if (button == 2) {
+    selected--;
 
-      if (selected < 0) {
-        selected = MENU_COUNT - 1;
-      }
-
-      drawMenu();
+    if (selected < 0) {
+      selected = MENU_COUNT - 1;
     }
+  }
 
-    // S10 = DOWN
-    else if (button == 10) {
-      selected++;
+  else if (button == 10) {
+    selected++;
 
-      if (selected >= MENU_COUNT) {
-        selected = 0;
-      }
-
-      drawMenu();
+    if (selected >= MENU_COUNT) {
+      selected = 0;
     }
+  }
 
-    // S6 = SELECT
-    else if (button == 6) {
-      openApp(selected);
-    }
-
+  else if (button == 6) {
+    openApp(selected);
     return;
   }
+
+  // MENU SCROLL
+  if (selected < menuScroll) {
+    menuScroll = selected;
+  }
+
+  if (selected >= menuScroll + MENU_VISIBLE_ITEMS) {
+    menuScroll = selected - MENU_VISIBLE_ITEMS + 1;
+  }
+
+  drawMenu();
+  return;
+}
 
   // BACK
   if (button == 1) {
@@ -493,13 +497,16 @@ void drawMenu() {
 
   tft.setTextColor(ST77XX_WHITE);
   tft.setTextSize(2);
-
   tft.setCursor(10, 10);
   tft.print("SVOOS MENU");
 
-  for (int i = 0; i < MENU_COUNT; i++) {
+  for (
+    int i = menuScroll;
+    i < MENU_COUNT && i < menuScroll + MENU_VISIBLE_ITEMS;
+    i++
+  ) {
 
-    int y = 43 + i * 39;
+    int y = 43 + (i - menuScroll) * 39;
 
     if (i == selected) {
       tft.fillRoundRect(
@@ -508,7 +515,6 @@ void drawMenu() {
 
       tft.setTextColor(ST77XX_BLACK);
     }
-
     else {
       tft.setTextColor(ST77XX_WHITE);
     }
@@ -517,6 +523,11 @@ void drawMenu() {
     tft.setCursor(14, y + 9);
     tft.print(menuItems[i]);
   }
+
+  tft.setTextSize(1);
+  tft.setTextColor(ST77XX_YELLOW);
+  tft.setCursor(5, 285);
+  tft.print("S2: UP  S10: DOWN");
 }
 
 // ==========================================
