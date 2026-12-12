@@ -104,6 +104,10 @@ const int MENU_COUNT = 7;
 int selected = 0;
 int currentScreen = 0;
 
+// MENU SCROLL
+int menuScroll = 0;
+const int MENU_VISIBLE =5;
+
 // ==========================================
 // SYSTEM STATUS
 // ==========================================
@@ -1294,26 +1298,14 @@ void loop() {
 }
 
 // ==========================================
-// SVOOS - PART 5/7
-// GAME MENU + PSEUDO-3D BLOCK WORLD
+// SVOOS 1.2V — PART 5/7
+// MINECRAFT FIRST PERSON RAYCAST ENGINE
 // ==========================================
 
-int mcPlayerX = 3;
-int mcPlayerY = 3;
+// ==========================================
+// GAME MENU
+// ==========================================
 
-const int MC_SIZE = 7;
-byte mcBlocks[MC_SIZE][MC_SIZE] = {
-  {1,1,1,1,1,1,1},
-  {1,0,0,0,0,0,1},
-  {1,0,1,0,1,0,1},
-  {1,0,0,0,0,0,1},
-  {1,0,1,0,1,0,1},
-  {1,0,0,0,0,0,1},
-  {1,1,1,1,1,1,1}
-};
-
-// Запуск игрового меню.
-// ЭТУ ФУНКЦИЮ ИСПОЛЬЗУЕТ openApp(3).
 void drawGameMenu() {
   tft.fillScreen(ST77XX_BLACK);
 
@@ -1364,129 +1356,397 @@ void handleGameMenu(int button) {
   }
 }
 
-// Перевод координат клетки в экранные координаты.
-int mcScreenX(int x, int y) {
-  return 120 + (x - y) * 10;
-}
+// ==========================================
+// MINECRAFT SETTINGS
+// ==========================================
 
-int mcScreenY(int x, int y) {
-  return 75 + (x + y) * 5;
-}
+const float MC_FOV = 1.04719755f;
+const float MC_MAX_DISTANCE = 12.0f;
+const float MC_RAY_STEP = 0.04f;
+const float MC_MOVE_SPEED = 0.22f;
+const float MC_TURN_SPEED = 0.18f;
 
-// Рисование одного псевдо-3D блока.
-void drawMCBlock(int x, int y) {
-  int sx = mcScreenX(x, y);
-  int sy = mcScreenY(x, y);
+const int MC_HORIZON = 155;
+const int MC_VIEW_TOP = 22;
+const int MC_VIEW_BOTTOM = 286;
 
-  int w = 10;
-  int h = 5;
-  int z = 13;
+// ==========================================
+// WORLD GENERATION
+// ==========================================
 
-  // Левая боковая грань.
-  tft.fillTriangle(
-    sx - w, sy,
-    sx, sy + h,
-    sx, sy + h + z,
-    ST77XX_GREEN
-  );
-
-  tft.fillTriangle(
-    sx - w, sy,
-    sx, sy + h + z,
-    sx - w, sy + z,
-    ST77XX_GREEN
-  );
-
-  // Правая боковая грань.
-  tft.fillTriangle(
-    sx + w, sy,
-    sx, sy + h,
-    sx, sy + h + z,
-    ST77XX_YELLOW
-  );
-
-  tft.fillTriangle(
-    sx + w, sy,
-    sx, sy + h + z,
-    sx + w, sy + z,
-    ST77XX_YELLOW
-  );
-
-  // Верхняя грань.
-  tft.fillTriangle(
-    sx, sy - h,
-    sx + w, sy,
-    sx, sy + h,
-    ST77XX_GREEN
-  );
-
-  tft.fillTriangle(
-    sx, sy - h,
-    sx - w, sy,
-    sx, sy + h,
-    ST77XX_GREEN
-  );
-}
-
-// Рисование пола и блоков.
-void drawMinecraft() {
-  tft.fillScreen(ST77XX_BLACK);
-
-  tft.setTextSize(1);
-  tft.setTextColor(ST77XX_CYAN);
-  tft.setCursor(5, 5);
-  tft.println("SVOOS MINECRAFT 3D");
-
-  // Рисуем клетки по диагоналям,
-  // чтобы дальние клетки были позади ближних.
-  for (int diagonal = 0; diagonal < MC_SIZE * 2 - 1; diagonal++) {
-    for (int x = 0; x < MC_SIZE; x++) {
-      int y = diagonal - x;
-
-      if (y < 0 || y >= MC_SIZE) continue;
-
-      int sx = mcScreenX(x, y);
-      int sy = mcScreenY(x, y);
-
-      // Ромб пола.
-      tft.drawLine(sx, sy - 5, sx + 10, sy, 0x7BEF);
-      tft.drawLine(sx + 10, sy, sx, sy + 5, 0x7BEF);
-      tft.drawLine(sx, sy + 5, sx - 10, sy, 0x7BEF);
-      tft.drawLine(sx - 10, sy, sx, sy - 5, 0x7BEF);
-
-      if (mcBlocks[x][y] == 1) {
-        drawMCBlock(x, y);
+void mcInitWorld() {
+  for (int y = 0; y < MC_MAP_H; y++) {
+    for (int x = 0; x < MC_MAP_W; x++) {
+      if (x == 0 || y == 0 ||
+          x == MC_MAP_W - 1 ||
+          y == MC_MAP_H - 1) {
+        mcWorld[y][x] = MC_STONE;
+      } else {
+        mcWorld[y][x] = MC_AIR;
       }
     }
   }
 
-  // Игрок.
-  int px = mcScreenX(mcPlayerX, mcPlayerY);
-  int py = mcScreenY(mcPlayerX, mcPlayerY);
+  // Камни
+  mcWorld[5][6] = MC_STONE;
+  mcWorld[8][9] = MC_STONE;
+  mcWorld[11][5] = MC_STONE;
 
-  tft.fillCircle(px, py - 5, 4, ST77XX_BLUE);
-  tft.drawCircle(px, py - 5, 5, ST77XX_WHITE);
+  // Деревья
+  mcWorld[6][9] = MC_WOOD;
+  mcWorld[5][9] = MC_LEAVES;
+  mcWorld[6][8] = MC_LEAVES;
+  mcWorld[6][10] = MC_LEAVES;
+  mcWorld[7][9] = MC_LEAVES;
 
-  tft.setTextColor(ST77XX_WHITE);
-  tft.setCursor(5, 175);
-  tft.println("S2/S10: Y MOVE");
+  mcWorld[10][12] = MC_WOOD;
+  mcWorld[9][12] = MC_LEAVES;
+  mcWorld[10][11] = MC_LEAVES;
+  mcWorld[10][13] = MC_LEAVES;
+  mcWorld[11][12] = MC_LEAVES;
 
-  tft.setCursor(5, 190);
-  tft.println("S5/S7: X MOVE");
-
-  tft.setCursor(5, 205);
-  tft.println("S6: BLOCK  S1: BACK");
+  mcWorldReady = true;
 }
 
-// Запуск Minecraft.
+// ==========================================
+// BLOCK CHECK
+// ==========================================
+
+bool mcInside(int x, int y) {
+  return x >= 0 && x < MC_MAP_W &&
+         y >= 0 && y < MC_MAP_H;
+}
+
+bool mcSolid(int x, int y) {
+  if (!mcInside(x, y)) return true;
+
+  byte block = mcWorld[y][x];
+
+  return block != MC_AIR &&
+         block != MC_WATER;
+}
+
+bool mcCanMove(float x, float y) {
+  return !mcSolid((int)x, (int)y);
+}
+
+// ==========================================
+// RAYCAST
+// ==========================================
+
+bool mcCastRay(
+  float angle,
+  float &distance,
+  int &hitX,
+  int &hitY
+) {
+  float rayX = cosf(angle);
+  float rayY = sinf(angle);
+
+  for (float d = 0.08f;
+       d < MC_MAX_DISTANCE;
+       d += MC_RAY_STEP) {
+
+    float testX = mcPosX + rayX * d;
+    float testY = mcPosY + rayY * d;
+
+    int mapX = (int)testX;
+    int mapY = (int)testY;
+
+    if (!mcInside(mapX, mapY)) {
+      distance = d;
+      hitX = mapX;
+      hitY = mapY;
+      return true;
+    }
+
+    if (mcWorld[mapY][mapX] != MC_AIR) {
+      distance = d;
+      hitX = mapX;
+      hitY = mapY;
+      return true;
+    }
+  }
+
+  distance = MC_MAX_DISTANCE;
+  hitX = -1;
+  hitY = -1;
+  return false;
+}
+
+// ==========================================
+// BLOCK COLORS
+// ==========================================
+
+uint16_t mcGetBlockColor(byte block, float distance) {
+  uint16_t color;
+
+  switch (block) {
+    case MC_GRASS:
+      color = 0x07E0;
+      break;
+
+    case MC_DIRT:
+      color = 0xA145;
+      break;
+
+    case MC_STONE:
+      color = 0x8410;
+      break;
+
+    case MC_WOOD:
+      color = 0xA145;
+      break;
+
+    case MC_LEAVES:
+      color = 0x05E0;
+      break;
+
+    case MC_WATER:
+      color = 0x001F;
+      break;
+
+    default:
+      color = ST77XX_WHITE;
+      break;
+  }
+
+  if (distance > 8.0f) return 0x4208;
+  if (distance > 5.0f) return 0x7BEF;
+
+  return color;
+}
+
+// ==========================================
+// HOTBAR
+// ==========================================
+
+void mcDrawHotbar() {
+  tft.fillRect(0, 286, 240, 34, ST77XX_BLACK);
+
+  for (int i = 0; i < 9; i++) {
+    int x = 12 + i * 24;
+
+    uint16_t border =
+      (i == mcSelectedSlot) ?
+      ST77XX_YELLOW : ST77XX_WHITE;
+
+    tft.drawRect(x, 290, 22, 24, border);
+
+    uint16_t color = ST77XX_BLACK;
+
+    switch (mcHotbar[i]) {
+      case MC_GRASS: color = 0x07E0; break;
+      case MC_DIRT: color = 0xA145; break;
+      case MC_STONE: color = 0x8410; break;
+      case MC_WOOD: color = 0xA145; break;
+      case MC_LEAVES: color = 0x05E0; break;
+      case MC_WATER: color = 0x001F; break;
+    }
+
+    if (mcHotbar[i] != MC_AIR) {
+      tft.fillRect(x + 5, 296, 12, 12, color);
+    }
+  }
+}
+
+// ==========================================
+// DRAW MINECRAFT
+// ==========================================
+
+void drawMinecraft() {
+  // Небо
+  tft.fillRect(
+    0, MC_VIEW_TOP,
+    240, MC_HORIZON - MC_VIEW_TOP,
+    0x18FF
+  );
+
+  // Земля
+  tft.fillRect(
+    0, MC_HORIZON,
+    240, MC_VIEW_BOTTOM - MC_HORIZON,
+    0x4208
+  );
+
+  // Лучи
+  for (int ray = 0; ray < MC_RENDER_W; ray++) {
+
+    float camera =
+      ((float)ray / (float)(MC_RENDER_W - 1) - 0.5f)
+      * MC_FOV;
+
+    float rayAngle = mcAngle + camera;
+
+    float distance;
+    int hitX;
+    int hitY;
+
+    bool hit = mcCastRay(
+      rayAngle,
+      distance,
+      hitX,
+      hitY
+    );
+
+    if (!hit) continue;
+
+    float corrected =
+      distance * cosf(camera);
+
+    if (corrected < 0.1f) corrected = 0.1f;
+
+    int wallHeight =
+      (int)(160.0f / corrected);
+
+    if (wallHeight > 260) wallHeight = 260;
+
+    int top = MC_HORIZON - wallHeight / 2;
+    int bottom = MC_HORIZON + wallHeight / 2;
+
+    if (top < MC_VIEW_TOP) top = MC_VIEW_TOP;
+    if (bottom > MC_VIEW_BOTTOM) bottom = MC_VIEW_BOTTOM;
+
+    byte block = mcWorld[hitY][hitX];
+
+    uint16_t color =
+      mcGetBlockColor(block, corrected);
+
+    int screenX = ray * 2;
+
+    tft.fillRect(
+      screenX,
+      top,
+      2,
+      bottom - top,
+      color
+    );
+  }
+
+  // Прицел
+  tft.drawFastHLine(
+    115, MC_HORIZON, 10, ST77XX_WHITE
+  );
+
+  tft.drawFastVLine(
+    120, MC_HORIZON - 5, 10, ST77XX_WHITE
+  );
+
+  // Заголовок
+  tft.fillRect(0, 0, 240, 20, ST77XX_BLACK);
+
+  tft.setTextSize(1);
+  tft.setTextColor(ST77XX_CYAN);
+  tft.setCursor(5, 6);
+  tft.print("SVOOS MINECRAFT");
+
+  // Подсказки
+  tft.fillRect(0, 264, 240, 22, ST77XX_BLACK);
+
+  tft.setTextColor(ST77XX_WHITE);
+  tft.setCursor(3, 266);
+  tft.print("S2/S10 MOVE  S5/S7 TURN");
+
+  tft.setCursor(3, 276);
+  tft.print("S6 BREAK  S8 PLACE  S1 BACK");
+
+  mcDrawHotbar();
+}
+
+// ==========================================
+// PLAYER MOVEMENT
+// ==========================================
+
+void mcMovePlayer(float direction) {
+  float nextX =
+    mcPosX + cosf(mcAngle) * direction;
+
+  float nextY =
+    mcPosY + sinf(mcAngle) * direction;
+
+  if (mcCanMove(nextX, mcPosY)) {
+    mcPosX = nextX;
+  }
+
+  if (mcCanMove(mcPosX, nextY)) {
+    mcPosY = nextY;
+  }
+}
+
+// ==========================================
+// BREAK BLOCK
+// ==========================================
+
+void mcBreakBlock() {
+  float distance;
+  int hitX;
+  int hitY;
+
+  if (mcCastRay(mcAngle, distance, hitX, hitY)) {
+    if (mcInside(hitX, hitY)) {
+      mcWorld[hitY][hitX] = MC_AIR;
+    }
+  }
+}
+
+// ==========================================
+// PLACE BLOCK
+// ==========================================
+
+void mcPlaceBlock() {
+  float distance;
+  int hitX;
+  int hitY;
+
+  if (!mcCastRay(mcAngle, distance, hitX, hitY)) {
+    return;
+  }
+
+  float placeDistance = distance - 0.20f;
+
+  int placeX =(int)(mcPosX + cosf(mcAngle) * placeDistance);
+
+  int placeY =
+    (int)(mcPosY + sinf(mcAngle) * placeDistance);
+
+  if (!mcInside(placeX, placeY)) return;
+
+  if (mcWorld[placeY][placeX] != MC_AIR) return;
+
+  if (placeX == (int)mcPosX &&
+      placeY == (int)mcPosY) return;
+
+  byte block = mcHotbar[mcSelectedSlot];
+
+  if (block != MC_AIR) {
+    mcWorld[placeY][placeX] = block;
+  }
+}
+
+// ==========================================
+// START MINECRAFT
+// ==========================================
+
 void minecraft() {
   currentScreen = 8;
-  mcPlayerX = 3;
-  mcPlayerY = 3;
+
+  if (!mcWorldReady) {
+    mcInitWorld();
+  }
+
+  mcPosX = 2.5f;
+  mcPosY = 2.5f;
+  mcAngle = 0.0f;
+
+  mcSelectedSlot = 0;
+
   drawMinecraft();
 }
 
-// Управление Minecraft.
+// ==========================================
+// MINECRAFT CONTROLS
+// ==========================================
+
 void handleMinecraft(int button) {
   if (button == 1) {
     currentScreen = 4;
@@ -1494,29 +1754,67 @@ void handleMinecraft(int button) {
     return;
   }
 
-  if (button == 2 && mcPlayerY > 0) {
-    mcPlayerY--;
+  // Вперёд
+  if (button == 2) {
+    mcMovePlayer(MC_MOVE_SPEED);
   }
 
-  if (button == 10 && mcPlayerY < MC_SIZE - 1) {
-    mcPlayerY++;
+  // Назад
+  else if (button == 10) {
+    mcMovePlayer(-MC_MOVE_SPEED);
   }
 
-  if (button == 5 && mcPlayerX > 0) {
-    mcPlayerX--;
+  // Поворот влево
+  else if (button == 5) {
+    mcAngle -= MC_TURN_SPEED;
   }
 
-  if (button == 7 && mcPlayerX < MC_SIZE - 1) {
-    mcPlayerX++;
+  // Поворот вправо
+  else if (button == 7) {
+    mcAngle += MC_TURN_SPEED;
   }
 
-  if (button == 6) {
-    mcBlocks[mcPlayerX][mcPlayerY] =
-      !mcBlocks[mcPlayerX][mcPlayerY];
+  // Сломать блок
+  else if (button == 6) {
+    mcBreakBlock();
+  }
+
+  // Поставить блок
+  else if (button == 8) {
+    mcPlaceBlock();
+  }
+
+  // Предыдущий слот
+  else if (button == 9) {
+    mcSelectedSlot--;
+    if (mcSelectedSlot < 0) {
+      mcSelectedSlot = 8;
+    }
+  }
+
+  // Следующий слот
+  else if (button == 11) {
+    mcSelectedSlot++;
+    if (mcSelectedSlot > 8) {
+      mcSelectedSlot = 0;
+    }
+  }
+
+  // Нормализация угла
+  if (mcAngle < 0) {
+    mcAngle += 6.2831853f;
+  }
+
+  if (mcAngle >= 6.2831853f) {
+    mcAngle -= 6.2831853f;
   }
 
   drawMinecraft();
 }
+
+// ==========================================
+// END OF PART 5/7
+// ==========================================
 
 // ==========================================
 // SVOOS - PART 6/7
